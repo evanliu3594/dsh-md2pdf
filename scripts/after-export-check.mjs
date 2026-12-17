@@ -136,19 +136,18 @@ function fakeRequest(method, body, contentType = 'application/json') {
  */
 async function callRoute(routes, path, req) {
   const res = fakeResponse()
-  const handler = routes.get(path)
-  if (handler === undefined) return { status: 0, payload: null }
-  await handler(req, res)
+  const route = routes.get(path)
+  if (route === undefined) return { status: 0, payload: null }
+  await route.handler(req, res)
   return { status: res.statusCode, payload: res.body === '' ? null : JSON.parse(res.body) }
 }
 
 /**
- * Mount the Host routes on a fake context, the form the checks use.
+ * Mount the Host routes on a fake WebServer context.
  * @param config - row configuration, including the injected opener.
- * @param rejection - status the trust fence returns; undefined accepts.
- * @returns the registered handlers by path.
+ * @returns the registered route objects by path.
  */
-function mountRoutes(config = {}, rejection = undefined) {
+function mountRoutes(config = {}) {
   const routes = new Map()
   const { apply } = indexModule
   apply({
@@ -158,11 +157,10 @@ function mountRoutes(config = {}, rejection = undefined) {
     },
     webServer: {
       register(route) {
-        routes.set(route.path, route.handler)
+        routes.set(route.path, route)
         return () => {}
       },
     },
-    connection: { requestRejection() { return rejection } },
     tools: { register() { return () => {} } },
     get() { return undefined },
   }, config)
@@ -372,23 +370,15 @@ try {
   ))
   expectEqual('the open action reports an opener failure', actionOpenFailure?.code, 'open-failed')
 
-  // 8. The route runs the trust fence first, then accepts only the token.
-  const fencedOpens = []
-  const fenced = mountRoutes({ open: async path => fencedOpens.push(path) }, 403)
-  const fencedAnswer = await callRoute(
-    fenced,
-    indexModule.OPEN_PATH,
-    fakeRequest('POST', 'not json', 'text/plain'),
-  )
-  expectEqual('the open route asks the fence first', fencedAnswer.status, 403)
-  expectEqual('a fenced request never opens', fencedOpens.length, 0)
-
+  // 8. WebServer authenticates the route, then the handler accepts only the token.
   const routePrepared = await prepareExport({ path: source, sessionId: 's1' })
   await finishExport({ finishToken: routePrepared.finishToken, pdfBytes: PDF })
 
   const routeOpens = []
   const routes = mountRoutes({ open: async path => routeOpens.push(path) })
   expectEqual('the open route is registered', routes.has(indexModule.OPEN_PATH), true)
+  expectEqual('the open route requires an authenticated peer',
+    routes.get(indexModule.OPEN_PATH)?.auth, 'required')
   const wrongType = await callRoute(
     routes, indexModule.OPEN_PATH, fakeRequest('POST', JSON.stringify({
       finishToken: routePrepared.finishToken,

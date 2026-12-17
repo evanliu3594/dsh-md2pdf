@@ -208,11 +208,10 @@ try {
     },
     webServer: {
       register(route) {
-        routes.set(route.path, route.handler)
+        routes.set(route.path, route)
         return () => {}
       },
     },
-    connection: { requestRejection() { return undefined } },
     tools: { register() { return () => {} } },
     get() { return undefined },
   }, {})
@@ -223,7 +222,9 @@ try {
     setHeader(name, value) { this.headers[name] = value },
     end(body = '') { this.body = body },
   }
-  await routes.get(SETTINGS_PATH)({ method: 'GET', headers: {} }, settingsResponse)
+  expectEqual('settings route requires an authenticated peer',
+    routes.get(SETTINGS_PATH)?.auth, 'required')
+  await routes.get(SETTINGS_PATH).handler({ method: 'GET', headers: {} }, settingsResponse)
   expectEqual('settings route answers', settingsResponse.statusCode, 200)
   const settingsPage = JSON.parse(settingsResponse.body)
   expectEqual('settings route returns page per preset',

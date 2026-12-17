@@ -191,3 +191,34 @@ S2 also found two print-option defects; both are fixed at 4343056:
 4. If the samples or docs images should reflect the new renderer output,
    regenerate them with a one-off MD2PDF_HOME before publishing.
 5. Pushed to origin/main on 2026-11-15; this record follows the merge.
+
+## DSH 0.3.0 compatibility fix (2026-12-17)
+
+The installed Desktop package reports `@deepseek-ai/dsh` 0.3.0-rc.1. Opening
+Settings → dsh-md2pdf returned HTTP 503 with no JSON body. DSH's
+`v0.2.2-rc.2/connection-page-peer` guide records that Connection removed
+`requestRejection`; WebServer routes now declare `auth` and require an
+admitted Peer before the handler runs. `index.js` still called
+`ctx.connection.requestRejection()` from each handler. Its catch returned
+503 and ended the response without a body.
+
+Changed `index.js` to drop the `connection` dependency and the per-handler
+fence. Every `webServer.register` route now declares `auth: 'required'`.
+The Host injects only `webServer` and `tools`. Tests mount a modern fake
+WebServer with no Connection service and assert the required policy on all
+11 routes. After rebasing onto v0.1.1, the full suite passed:
+203 render / 80 document config / 131 print options / 118 presets / 25 previews /
+72 dsh preview / 5 printer / 42 print server / 80 print jobs / 136 export /
+94 after export / 306 broker / 135 client UI. Windows skipped three symlink
+checks in export.
+
+Live verification: `plugin_manager` `set_plugin` on `include:md2pdf` with
+`enabled: true` returned `application: applied`; the row stayed
+`fiberPhase: active`. Reopened Settings → dsh-md2pdf in the running Desktop
+window. It showed 打印引擎：DSH 内置, three presets (Lark, 红头公文, 学术论文),
+the font table, and the selected preset 学术论文. The settings window showed
+neither 读取预设失败 nor no JSON body.
+
+Environment facts for this profile: a linked Host change reloads through
+plugin recomposition; a Client-only change reloads with a page refresh.
+Historical `docs/V2-VERIFICATION.md` and the Windows report were not edited.

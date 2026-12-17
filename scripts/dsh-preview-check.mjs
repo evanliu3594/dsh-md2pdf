@@ -68,9 +68,9 @@ process.env['MD2PDF_HOME'] = home
 const PDF = Buffer.from('%PDF-1.4\n%%EOF\n', 'latin1')
 
 /**
- * Mount the Host routes on a fake context, the form the checks use.
+ * Mount the Host routes on a fake WebServer context.
  * @param options - row configuration.
- * @returns the registered handlers by path.
+ * @returns the registered route objects by path.
  */
 function mountRoutes(options = {}) {
   const routes = new Map()
@@ -82,11 +82,10 @@ function mountRoutes(options = {}) {
     },
     webServer: {
       register(route) {
-        routes.set(route.path, route.handler)
+        routes.set(route.path, route)
         return () => {}
       },
     },
-    connection: { requestRejection() { return undefined } },
     tools: { register() { return () => {} } },
     get() { return undefined },
   }, options)
@@ -106,7 +105,7 @@ async function readSettings(routes) {
     setHeader(name, value) { this.headers[name] = value },
     end(body = '') { this.body = body },
   }
-  await routes.get(indexModule.SETTINGS_PATH)({ method: 'GET', headers: {} }, response)
+  await routes.get(indexModule.SETTINGS_PATH).handler({ method: 'GET', headers: {} }, response)
   return { status: response.statusCode, payload: JSON.parse(response.body) }
 }
 

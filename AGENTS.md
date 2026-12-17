@@ -34,7 +34,7 @@
 ```
 文件树右键 / 标签工具栏 / 路径右键 / md2pdf_export
   → POST /md2pdf/prepare { path, preset?, page?, documentConfig? }
-  → 栅栏校验 → inspectSource() → 读源文件 → 合并 pdf.* 配置
+  → WebServer 认证 → inspectSource() → 读源文件 → 合并 pdf.* 配置
   → renderDocument()：markdown.js → html-build.js → document.js
   → 启动一次性 loopback 资源服务 → 创建打印任务（ready=false → markReady）
   → 客户端长轮询或 UI 直接认领 → <webview>.printToPDF(printOptions)
@@ -111,7 +111,7 @@ src/proc.js       PATH 查找与子进程执行
 
 1. 写入顺序：先 CSS 文件，后 `presets.json`。
 2. 预设标识匹配 `^[a-z0-9-]{1,64}$`。`presetCssPath()` 与 `historyDirectory()` 是仅有的把标识拼进路径的地方，二者都先校验标识。
-3. 每条路由先调 `ctx.connection.requestRejection()`，再加其它逻辑。
+3. 每条路由在 `webServer.register` 中声明 `auth: 'required'`，由 DSH WebServer 在进入 handler 前认证；不调用已移除的 `ctx.connection.requestRejection()`。
 4. 导出目标只能是 `<源目录>/<源文件名>.pdf`。
 5. 「打开」只接受索引里已知的预设标识，客户端不传路径。
 6. 用户状态只写在 `MD2PDF_HOME` 之内。
@@ -131,13 +131,13 @@ node scripts/export-cli.mjs samples/sample.md --html out.html
 node scripts/pdf-info.mjs samples/sample.pdf
 ```
 
-当前计数（2026-11-16）：render 203、document config 80、print options 131、presets 117、
+当前计数（2026-12-17）：render 203、document config 80、print options 131、presets 118、
 previews 25、dsh preview 72、printer 5、print server 42、print jobs 80、export 139、
-after export 95、broker 294、client UI 135。计数会随功能增长；闸门是「全部通过」。
+after export 94、broker 306、client UI 135。计数会随功能增长；闸门是「全部通过」。
 Windows 10 账户没有符号链接权限时 export 为 136/136，少 3 条 symlink 断言。
 `list-audit` 必须打印 `failures: builtin=0 markdown(old)=0 gfm+math=0`。
 
-三条环境事实：`src/` 或 `index.js` 的改动要重启 DSH 才加载；只改 `client.js` 刷新页面即可。打印优先走 DSH 客户端；没有客户端时启动 Chromium 浏览器。测试打印写在 `MD2PDF_HOME/test-print`。
+三条环境事实：本机 desktop profile 用 link 安装；改 `src/` 或 `index.js` 后，可在插件管理器对 `include:md2pdf` 重新启用，重新组合后立即加载。只改 `client.js` 刷新页面即可。无法热更新时重启 DSH。打印优先走 DSH 客户端；没有客户端时启动 Chromium 浏览器。测试打印写在 `MD2PDF_HOME/test-print`。
 
 ## 约定
 
@@ -165,7 +165,7 @@ Windows 10 账户没有符号链接权限时 export 为 136/136，少 3 条 syml
 加路由：
 
 1. 在 `index.js` 导出路径常量。
-2. 在 `ctx.effect(() => ctx.webServer.register(...))` 里注册，栅栏放最前。
+2. 在 `ctx.effect(() => ctx.webServer.register(...))` 里注册，并声明 `auth: 'required'`，由 WebServer 在 handler 前认证。
 3. 记进 `docs/DESIGN.md` 的路由表。
 
 ## 所用技能
@@ -177,7 +177,7 @@ Windows 10 账户没有符号链接权限时 export 为 136/136，少 3 条 syml
 - `executing-plans`：在当前会话按计划逐任务实现。
 - `test-driven-development`：每个功能先写失败测试，再写实现。
 
-插件契约以 dsh-doc 技能记录的 Host 服务（`webServer`、`connection`、`tools`）、Client slot 与模块加载方式为准，不凭记忆写 API。
+插件契约以 dsh-doc 技能记录的 Host 服务（`webServer`、`tools`）、Client slot 与模块加载方式为准，不凭记忆写 API。
 
 版式依据：
 

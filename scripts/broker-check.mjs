@@ -120,7 +120,7 @@ const { CLIENT_FAILURE_REASONS, createPrintJobs } = await import('../src/print-j
 const indexModule = await import('../index.js')
 
 const {
-  CAPABILITY_PATH, EXPORT_PATH, FAIL_JOB_PATH, FINISH_PATH, NEXT_JOB_PATH, PREPARE_PATH,
+  CAPABILITY_PATH, EXPORT_PATH, FAIL_JOB_PATH, FINISH_PATH, NEXT_JOB_PATH, OPEN_PATH, PREPARE_PATH,
   PRESETS_PATH, PREVIEWS_PATH, SETTINGS_PATH, TEST_PRINT_PATH, brokerWaitSeconds,
 } = indexModule
 
@@ -185,9 +185,9 @@ function fakeRequest(method, url, body, headers = {}) {
  */
 async function callRoute(routes, path, req) {
   const res = fakeResponse()
-  const handler = routes.get(path)
-  if (handler === undefined) return { status: 0, payload: null, res }
-  await handler(req, res)
+  const route = routes.get(path)
+  if (route === undefined) return { status: 0, payload: null, res }
+  await route.handler(req, res)
   return {
     status: res.statusCode,
     payload: res.body === '' ? null : JSON.parse(res.body),
@@ -196,12 +196,15 @@ async function callRoute(routes, path, req) {
 }
 
 /**
- * Mount the Host routes on a fake context, the form the checks use.
+ * Mount the Host routes on a fake WebServer context.
+ *
+ * Authentication is enforced by WebServer before the handler is called. The
+ * fake has no old Connection service, so a handler that tries to authenticate
+ * itself fails just as it does under the current DSH host.
  * @param config - row configuration, including the injected job store.
- * @param rejection - status the trust fence returns; undefined accepts.
- * @returns the registered handlers by path.
+ * @returns the registered route objects by path.
  */
-function mountRoutes(config = {}, rejection = undefined) {
+function mountRoutes(config = {}) {
   const routes = new Map()
   const { apply } = indexModule
   apply({
@@ -211,11 +214,10 @@ function mountRoutes(config = {}, rejection = undefined) {
     },
     webServer: {
       register(route) {
-        routes.set(route.path, route.handler)
+        routes.set(route.path, route)
         return () => {}
       },
     },
-    connection: { requestRejection() { return rejection } },
     tools: { register() { return () => {} } },
     get() { return undefined },
   }, config)
@@ -793,17 +795,7 @@ try {
   expectEqual('the broker route is GET-only', wrongMethod.status, 405)
   expectEqual('the 405 answer names the allowed method', wrongMethod.res.headers.allow, 'GET')
 
-  const fenceRun = trackJobs()
-  const beforeFence = await prepareExport({ path: source, owner: 'tool' }, { jobs: fenceRun.jobs })
-  const fenced = mountRoutes({ jobs: fenceRun.jobs }, 403)
-  const fencedGet = await callRoute(fenced, NEXT_JOB_PATH,
-    fakeRequest('GET', `${NEXT_JOB_PATH}?wait=1`))
-  expectEqual('the trust fence answers first', fencedGet.status, 403)
-  const fencedPost = await callRoute(fenced, NEXT_JOB_PATH,
-    fakeRequest('POST', NEXT_JOB_PATH, '{}', { 'content-type': 'application/json' }))
-  expectEqual('the fence precedes the method check', fencedPost.status, 403)
-  expectEqual('a fenced poll claims nothing', fenceRun.created[0].state, 'prepared')
-  await failPrintJob({ finishToken: beforeFence.finishToken, reason: 'client-error' }, { jobs: fenceRun.jobs })
+  expectEqual('the broker route requires an authenticated peer', route.get(NEXT_JOB_PATH)?.auth, 'required')
 
   const payloadRun = trackJobs()
   const payloadRoutes = mountRoutes({ jobs: payloadRun.jobs })
@@ -896,7 +888,7 @@ try {
   const closeReq = fakeRequest('GET', `${NEXT_JOB_PATH}?wait=2`)
   const closeRes = fakeResponse()
   const closeStarted = Date.now()
-  const closing = closeRoutes.get(NEXT_JOB_PATH)(closeReq, closeRes)
+  const closing = closeRoutes.get(NEXT_JOB_PATH).handler(closeReq, closeRes)
   await sleep(60)
   closeRes.emit('close')
   await closing
@@ -926,11 +918,7 @@ try {
   const failGet = await callRoute(failRoutes, FAIL_JOB_PATH, fakeRequest('GET', FAIL_JOB_PATH))
   expectEqual('the fail route is POST-only', failGet.status, 405)
   expectEqual('the fail 405 names POST', failGet.res.headers.allow, 'POST')
-  const failFence = mountRoutes({ jobs: failRun.jobs }, 403)
-  const fencedFail = await callRoute(failFence, FAIL_JOB_PATH, fakeRequest('POST', FAIL_JOB_PATH,
-    failBody, { 'content-type': 'application/json' }))
-  expectEqual('the fail route asks the fence first', fencedFail.status, 403)
-  expectEqual('a fenced fail never moves the job', failJob.state, 'prepared')
+  expectEqual('the fail route requires an authenticated peer', failRoutes.get(FAIL_JOB_PATH)?.auth, 'required')
 
   const wrongType = await callRoute(failRoutes, FAIL_JOB_PATH, fakeRequest('POST', FAIL_JOB_PATH,
     failBody, { 'content-type': 'text/plain' }))
@@ -1153,10 +1141,8 @@ try {
   const testGet = await callRoute(testPrintRoutes, TEST_PRINT_PATH,
     fakeRequest('GET', TEST_PRINT_PATH))
   expectEqual('the test print route is POST only', testGet.status, 405)
-  const testFenceRoutes = mountRoutes({ jobs: createPrintJobs() }, 403)
-  const testFence = await callRoute(testFenceRoutes, TEST_PRINT_PATH,
-    fakeRequest('POST', TEST_PRINT_PATH, '{}', { 'content-type': 'application/json' }))
-  expectEqual('the test print route checks the fence first', testFence.status, 403)
+  expectEqual('the test print route requires an authenticated peer',
+    testPrintRoutes.get(TEST_PRINT_PATH)?.auth, 'required')
   const testBadBody = await callRoute(testPrintRoutes, TEST_PRINT_PATH,
     fakeRequest('POST', TEST_PRINT_PATH, 'not json', { 'content-type': 'application/json' }))
   expectEqual('the test print route refuses an unparsable body', testBadBody.status, 400)
@@ -1301,21 +1287,26 @@ try {
   expectEqual('the abort-settle target is written',
     (await readFile(join(work, 'abort-settle.pdf'))).equals(PDF), true)
 
-  // 6e. Every route checks the trust fence before anything else, and the
-  // method table is exact. These are the routes the earlier checks did not call.
+  // 6e. WebServer owns authentication. Every Host route must opt into its
+  // required policy; calling a handler directly has no Connection fence.
   const protectedRoutes = [
+    [SETTINGS_PATH, 'GET'],
+    [PRESETS_PATH, 'POST'],
+    [PREVIEWS_PATH, 'GET'],
     [PREPARE_PATH, 'POST'],
+    [TEST_PRINT_PATH, 'POST'],
     [FINISH_PATH, 'POST'],
+    [NEXT_JOB_PATH, 'GET'],
+    [FAIL_JOB_PATH, 'POST'],
+    [OPEN_PATH, 'POST'],
     [EXPORT_PATH, 'POST'],
     [CAPABILITY_PATH, 'GET'],
-    [PREVIEWS_PATH, 'GET'],
   ]
-  const fenceRoutes = mountRoutes({}, 403)
-  for (const [path, method] of protectedRoutes) {
-    const answer = await callRoute(fenceRoutes, path, fakeRequest(method, path))
-    expectEqual('the fence refuses ' + path, answer.status, 403)
-  }
   const methodRoutes = mountRoutes({})
+  expectEqual('every Host route is registered', methodRoutes.size, protectedRoutes.length)
+  for (const [path] of protectedRoutes) {
+    expectEqual('WebServer requires authentication on ' + path, methodRoutes.get(path)?.auth, 'required')
+  }
   for (const [path, method] of protectedRoutes) {
     const other = method === 'GET' ? 'POST' : 'GET'
     const answer = await callRoute(methodRoutes, path, fakeRequest(other, path))
@@ -1324,6 +1315,10 @@ try {
   const noJson = await callRoute(methodRoutes, PREPARE_PATH,
     fakeRequest('POST', PREPARE_PATH, '{}'))
   expectEqual('prepare requires a JSON body', noJson.status, 415)
+  const settings = await callRoute(methodRoutes, SETTINGS_PATH, fakeRequest('GET', SETTINGS_PATH))
+  expectEqual('the settings handler answers after WebServer authentication', settings.status, 200)
+  expectEqual('the settings answer carries the selected preset',
+    typeof settings.payload?.selected, 'string')
 
   // 7. The client wiring. The client is a classic script; the checks pin the
   // source contract and leave the real DSH window to the manual run.

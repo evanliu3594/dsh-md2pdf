@@ -50,7 +50,7 @@ v2 只做前两项。第三项另立计划；对话导出、合并成书、工�
 
 ## 约束
 
-- 运行环境：DSH Desktop 0.2.2-rc.3；Host 是 `ELECTRON_RUN_AS_NODE=1` 的 Node 进程；主进程没有打印 IPC。
+- 运行环境：DSH Desktop 0.3.0-rc.1；Host 是 `ELECTRON_RUN_AS_NODE=1` 的 Node 进程；主进程没有打印 IPC。
 - DSH 客户端提供 `ctx.sidebarRight.openResource()` 与内置 PDF.js 预览；主窗口启用 `webviewTag`；sidebar browser 租约通过 `window.dshDesktop.browser.acquire()` 暴露。
 - Electron 44 的 `<webview>.printToPDF(options)` 返回 `Promise<Uint8Array>`；`PrintToPDFOptions` 支持 `preferCSSPageSize`、`margins`、`displayHeaderFooter`、`generateDocumentOutline`、`generateTaggedPDF`。
 - DSH 的 webview session 拦截 `file:` 请求，只允许 http/https/about/data/blob；应用自身 host 也被拦截。打印页面必须由本地 HTTP 服务提供，或使用 data URL。
@@ -542,7 +542,7 @@ v2 不自动刷新已经打开的 PDF。重新导出后，用户关闭再打开�
 | `/md2pdf/presets` | POST | 预设动作 |
 | `/md2pdf/previews` | GET | 缩略图页面 |
 
-每条路由先调用 `ctx.connection.requestRejection()`。`finish` 额外校验 `finishToken`；`open` 只接受 `finishToken`，只服务 UI 任务，目标由 Host 从任务解析，客户端不传路径、任务 id 或 URL；`print-jobs/next` 只返回未认领任务，客户端每次轮询由 connection fence 鉴权；`print-jobs/fail` 只接受任务的确切 `finishToken` 与白名单失败原因，把任务置为 `failed` 并关闭资源服务，不写盘；任务正在 `finishing` 时返回 409，由写入方决定结果；`finish` 只接受 `application/pdf`，上限 64 MiB。
+每条路由在 `webServer.register` 中声明 `auth: 'required'`，由 DSH WebServer 在进入 handler 前校验准入 Peer。handler 不调用已移除的 `ctx.connection.requestRejection()`。`finish` 额外校验 `finishToken`；`open` 只接受 `finishToken`，只服务 UI 任务，目标由 Host 从任务解析，客户端不传路径、任务 id 或 URL；`print-jobs/next` 只返回未认领任务，客户端每次轮询由 WebServer 的必需认证鉴权；`print-jobs/fail` 只接受任务的确切 `finishToken` 与白名单失败原因，把任务置为 `failed` 并关闭资源服务，不写盘；任务正在 `finishing` 时返回 409，由写入方决定结果；`finish` 只接受 `application/pdf`，上限 64 MiB。
 
 `prepare` 请求体：`{ path, sessionId?, preset?, page?, documentConfig? }`。`sessionId` 用于计算 `previewAddress`；没有它时不返回预览地址。`documentConfig` 只来自本次 UI 覆盖，不写回源文件。
 

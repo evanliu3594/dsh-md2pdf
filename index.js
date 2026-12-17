@@ -8,10 +8,9 @@
  * route reports the Host's browser and leaves the client-side DSH printer
  * unknown.
  *
- * Every route asks the composition's `connection` service for a rejection
- * first: that fence checks Host and Origin and the browser's login token, so
- * only the local page can reach a printer that writes into the user's
- * workspace.
+ * Every route declares `auth: 'required'`. DSH WebServer admits only an
+ * authenticated page Peer before calling the handler; connection's removed
+ * requestRejection hook is not part of the route handler any more.
  */
 import { isAbsolute } from 'node:path'
 
@@ -89,8 +88,8 @@ const BROKER_HEARTBEAT_MS = 5000
 /** The one presence key the broker poll writes; polls never mint client keys. */
 const BROKER_PRESENCE_KEY = 'md2pdf-broker'
 
-/** The route carrier, the trust fence, and the tool registry. */
-export const inject = ['webServer', 'connection', 'tools']
+/** The route carrier and the tool registry. */
+export const inject = ['webServer', 'tools']
 
 /** One HTTP status per failure code. */
 const FAILURE_STATUS = {
@@ -128,27 +127,6 @@ function sendJson(res, status, payload) {
   res.setHeader('content-type', 'application/json; charset=utf-8')
   res.setHeader('cache-control', 'no-store')
   res.end(JSON.stringify(payload))
-}
-
-/**
- * Refuse one untrusted or unauthenticated request.
- * @returns true when the request was answered here and the handler must stop.
- */
-function refused(ctx, req, res) {
-  let rejection
-  try {
-    rejection = ctx.connection.requestRejection(req)
-  } catch {
-    // A composition without the fence cannot authenticate the caller, so it
-    // answers nothing rather than serving an unguarded print.
-    res.statusCode = 503
-    res.end()
-    return true
-  }
-  if (rejection === undefined) return false
-  res.statusCode = rejection
-  res.end()
-  return true
 }
 
 /**
@@ -386,7 +364,7 @@ function failureResponse(error) {
 
 /**
  * Register the routes and the agent tool for this plugin's lifetime.
- * @param ctx - host context carrying the route carrier, trust fence, and tools.
+ * @param ctx - host context carrying the route carrier and tools.
  * @param config - optional row configuration; every field has a default.
  */
 export function apply(ctx, config) {
@@ -420,8 +398,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: SETTINGS_PATH,
+    auth: 'required',
     handler: async (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'GET') {
         res.statusCode = 405
         res.setHeader('allow', 'GET')
@@ -459,8 +437,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: PRESETS_PATH,
+    auth: 'required',
     handler: async (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'POST') {
         res.statusCode = 405
         res.setHeader('allow', 'POST')
@@ -504,8 +482,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: PREVIEWS_PATH,
+    auth: 'required',
     handler: async (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'GET') {
         res.statusCode = 405
         res.setHeader('allow', 'GET')
@@ -524,8 +502,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: CAPABILITY_PATH,
+    auth: 'required',
     handler: (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'GET') {
         res.statusCode = 405
         res.setHeader('allow', 'GET')
@@ -544,8 +522,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: PREPARE_PATH,
+    auth: 'required',
     handler: async (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'POST') {
         res.statusCode = 405
         res.setHeader('allow', 'POST')
@@ -585,8 +563,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: TEST_PRINT_PATH,
+    auth: 'required',
     handler: async (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'POST') {
         res.statusCode = 405
         res.setHeader('allow', 'POST')
@@ -650,8 +628,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: FINISH_PATH,
+    auth: 'required',
     handler: async (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'POST') {
         res.statusCode = 405
         res.setHeader('allow', 'POST')
@@ -698,8 +676,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: NEXT_JOB_PATH,
+    auth: 'required',
     handler: async (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'GET') {
         res.statusCode = 405
         res.setHeader('allow', 'GET')
@@ -753,8 +731,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: FAIL_JOB_PATH,
+    auth: 'required',
     handler: async (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'POST') {
         res.statusCode = 405
         res.setHeader('allow', 'POST')
@@ -798,8 +776,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: OPEN_PATH,
+    auth: 'required',
     handler: async (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'POST') {
         res.statusCode = 405
         res.setHeader('allow', 'POST')
@@ -839,8 +817,8 @@ export function apply(ctx, config) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: EXPORT_PATH,
+    auth: 'required',
     handler: async (req, res) => {
-      if (refused(ctx, req, res)) return
       if (req.method !== 'POST') {
         res.statusCode = 405
         res.setHeader('allow', 'POST')
