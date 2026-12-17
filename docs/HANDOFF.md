@@ -222,3 +222,17 @@ neither 读取预设失败 nor no JSON body.
 Environment facts for this profile: a linked Host change reloads through
 plugin recomposition; a Client-only change reloads with a page refresh.
 Historical `docs/V2-VERIFICATION.md` and the Windows report were not edited.
+
+## macOS verification and 0.1.2 (2026-12-17)
+
+macOS reports `@deepseek-ai/dsh` 0.3.0-rc.3. The desktop profile still held an
+npm-installed 0.1.1 copy, so the pulled commit was not loaded. Removing that
+bundle and installing this repository directory through `plugin_manager` made
+the profile entry a link to the repository. Then all 13 suites passed (1430
+checks). The live WebServer exposed all 11 md2pdf routes with
+`auth: 'required'`; an unauthenticated `GET /md2pdf/settings` returned 401, and
+the live settings handler returned 200 with three presets, `paper` selected,
+and 17 fonts. A live `md2pdf_export` produced a valid 2-page A4 PDF (284,588
+bytes, `engine: dsh`, `generator: builtin`, 927 ms). The user confirmed that
+Settings → dsh-md2pdf shows the print engine and the three presets. Version
+0.1.2 is the npm release for the DSH 0.3 compatibility change.
