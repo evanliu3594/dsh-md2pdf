@@ -248,6 +248,16 @@ expectTrue('a failed UI print reports the job failure',
 
 expectTrue('the client imports no DSH client package', !client.includes("require('@deepseek-ai/"))
 
+// DSH 0.4.0 adds plugins.bundle.settings on plugin detail pages; the system Settings entry stays.
+expectTrue('the system settings section is kept',
+  client.includes("name: 'settings.section'") && client.includes("id: 'md2pdf'"))
+expectCount('the plugin page settings slot is injected', client, "'plugins.bundle.settings'", 2)
+expectTrue('the plugin page settings entry is registered', client.includes("name: 'plugins.bundle.settings'"))
+expectTrue('the plugin page wrapper checks the bundle subject',
+  client.includes("subject.kind !== 'bundle'") && client.includes("subject.pkg.name !== 'dsh-md2pdf'"))
+expectTrue('the plugin page wrapper renders the existing settings page',
+  client.includes('return h(SettingsSection)'))
+
 expectTrue('the test chain runs this check',
   String(manifest.scripts.test).includes('scripts/client-ui-check.mjs'))
 

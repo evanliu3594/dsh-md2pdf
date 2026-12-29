@@ -590,6 +590,10 @@ v2 不自动刷新已经打开的 PDF。重新导出后，用户关闭再打开�
 
 现有卡片、编辑器、保存、排序、恢复交互不变。新增控件沿用 DSH 主题 token 与 locale 文案。
 
+### 注册位置
+
+设置页仍在 `settings.section` 注册（系统设置入口）。DSH 0.4.0 起，客户端额外用 `plugins.bundle.settings` 注册同一设置页（id `md2pdf`，order 160），包装组件只在 `subject.kind === 'bundle'` 且 `subject.pkg.name === 'dsh-md2pdf'` 时渲染。该槽位在 0.2.x、0.3.0 不存在，`ctx.slots.inject` 只等待、不注册，旧版本行为不变。按 0.4.0-rc.1 源码，`settings.section` 仍可由组件行 `md2pdf` 认领并在行配置页渲染，因此插件页可能同时存在「设置」标签页内联入口和组件行配置入口；两者互斥渲染，不会同时内联。
+
 ## 配置与常量
 
 行配置新增：

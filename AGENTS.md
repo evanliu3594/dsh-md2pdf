@@ -115,7 +115,7 @@ src/proc.js       PATH 查找与子进程执行
 4. 导出目标只能是 `<源目录>/<源文件名>.pdf`。
 5. 「打开」只接受索引里已知的预设标识，客户端不传路径。
 6. 用户状态只写在 `MD2PDF_HOME` 之内。
-7. 版本号在发布时递增；当前 `0.1.2`。
+7. 版本号在发布时递增；当前 `0.1.3`。
 8. 运行时依赖只有 `temml`。
 9. 预设 CSS 以文本插入，`</style` 必须转义。
 10. `finish` 先调 `beginFinish()` 取写锁。写锁期间外部 `fail` 被拒绝，超时清扫跳过；写盘失败只能由写入方 `abandonFinish()` 结束任务。
@@ -131,13 +131,11 @@ node scripts/export-cli.mjs samples/sample.md --html out.html
 node scripts/pdf-info.mjs samples/sample.pdf
 ```
 
-当前计数（2026-12-17）：render 203、document config 80、print options 131、presets 118、
+当前计数（2026-12-29）：render 203、document config 80、print options 131、presets 118、
 previews 25、dsh preview 72、printer 5、print server 42、print jobs 80、export 139、
-after export 94、broker 306、client UI 135。计数会随功能增长；闸门是「全部通过」。
+after export 94、broker 306、client UI 140。计数会随功能增长；闸门是「全部通过」。
 Windows 10 账户没有符号链接权限时 export 为 136/136，少 3 条 symlink 断言。
 `list-audit` 必须打印 `failures: builtin=0 markdown(old)=0 gfm+math=0`。
-
-三条环境事实：本机 desktop profile 用 link 安装；改 `src/` 或 `index.js` 后，可在插件管理器对 `include:md2pdf` 重新启用，重新组合后立即加载。只改 `client.js` 刷新页面即可。无法热更新时重启 DSH。打印优先走 DSH 客户端；没有客户端时启动 Chromium 浏览器。测试打印写在 `MD2PDF_HOME/test-print`。
 
 ## 约定
 
@@ -147,44 +145,10 @@ Windows 10 账户没有符号链接权限时 export 为 136/136，少 3 条 syml
 - 默认新开小模块，别把 `client.js` 继续撑大。设置页是唯一例外。
 - 内置预设的 CSS 在 `src/themes.js`，首次使用落盘。两处必须一致：`themeCss()` 是「国标」标记与恢复动作的比较基准。
 
-## 改动配方
+## 改动配方与所用技能
 
-加内置预设：
+改动配方、所用技能与版式依据见 `docs/DEVELOPMENT.md`。
 
-1. 在 `src/themes.js` 写 CSS 常量，字体栈里拉丁字体放最前。
-2. 往 `THEMES` 加一条，含 `id`、`label`、`labelEn`、`note`。
-3. 跑 `npm test`，`presets-check` 会核对播种数量与顺序。
-4. 用一次性 `MD2PDF_HOME` 重新生成 `samples/` 里的样张与 `docs/images/`。
-
-改存储结构：
-
-1. 扩写 `migrateLegacy()`，保证已有目录仍能打开。
-2. 在 `scripts/presets-check.mjs` 加一条从旧目录开始的断言。
-3. 迁移前后各导出同一份样张一次，核对字节数一致。
-
-加路由：
-
-1. 在 `index.js` 导出路径常量。
-2. 在 `ctx.effect(() => ctx.webServer.register(...))` 里注册，并声明 `auth: 'required'`，由 WebServer 在 handler 前认证。
-3. 记进 `docs/DESIGN.md` 的路由表。
-
-## 所用技能
-
-开发流程用 superpowers 技能组：
-
-- `brainstorming`：需求成形，先定目标、边界与验收。
-- `writing-plans`：把设计拆成可执行任务，写进 `specs/`（只留本地）。
-- `executing-plans`：在当前会话按计划逐任务实现。
-- `test-driven-development`：每个功能先写失败测试，再写实现。
-
-插件契约以 dsh-doc 技能记录的 Host 服务（`webServer`、`tools`）、Client slot 与模块加载方式为准，不凭记忆写 API。
-
-版式依据：
-
-- GB/T 9704-2012《党政机关公文格式》。
-- GB/T 7713.2-2022《学术论文编写规则》。
-- GB/T 7714 用于参考文献著录，由作者写在正文中，插件不实现。
-- MWEB 主题集（[imageslr/mweb-themes](https://github.com/imageslr/mweb-themes)）的公开设计参数，只取配色与字号阶梯。
 
 ## 禁止事项
 

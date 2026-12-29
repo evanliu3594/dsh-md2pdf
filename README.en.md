@@ -77,6 +77,8 @@ The plugin works on file tabs opened in the right sidebar. Markdown rendered in 
 | Settings → dsh-md2pdf | Diagnostics: engine, fonts, last error, plugin folder | Global |
 | `md2pdf_export` tool | Called by an agent | Any Markdown path |
 
+On DSH 0.4.0 and later, the dsh-md2pdf → Settings tab on the Plugins page opens the same settings page; the dsh-md2pdf entry in Settings remains. DSH 0.2.x and 0.3.0 do not add a Plugins-page Settings-tab entry; existing behavior is unchanged.
+
 The output path is fixed: `<source dir>/<source stem>.pdf`. An existing PDF is overwritten. A test print writes under the plugin folder (`MD2PDF_HOME/test-print`) and never enters a workspace.
 
 ## Printing and page style

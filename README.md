@@ -77,6 +77,8 @@ npm 包页面：[dsh-md2pdf](https://www.npmjs.com/package/dsh-md2pdf)。
 | 设置 → dsh-md2pdf | 诊断：引擎、字体、最近错误、插件目录 | 全局 |
 | `md2pdf_export` 工具 | Agent 调用 | 任意 Markdown 路径 |
 
+DSH 0.4.0 及以后，插件页的「dsh-md2pdf → 设置」标签页打开同一设置页；系统设置中的 `dsh-md2pdf` 入口保留。DSH 0.2.x、0.3.0 不新增插件页「设置」标签页入口，现有行为不变。
+
 输出规则固定：`<源目录>/<源文件名去掉后缀>.pdf`。同名 PDF 覆盖。测试打印写在插件目录 `MD2PDF_HOME/test-print`，不进入工作区。
 
 ## 打印与版式

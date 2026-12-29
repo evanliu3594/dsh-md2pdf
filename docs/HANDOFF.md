@@ -236,3 +236,11 @@ and 17 fonts. A live `md2pdf_export` produced a valid 2-page A4 PDF (284,588
 bytes, `engine: dsh`, `generator: builtin`, 927 ms). The user confirmed that
 Settings → dsh-md2pdf shows the print engine and the three presets. Version
 0.1.2 is the npm release for the DSH 0.3 compatibility change.
+
+## Plugin page settings tab and 0.1.3 (2026-12-29)
+
+DSH 0.4.0-rc.1 adds Settings and Overview tabs to an installed bundle's page. The bundle keeps its `settings.section` entry for system Settings and adds a second registration in `plugins.bundle.settings` (id `md2pdf`, order 160) through `ctx.slots.inject`. The wrapper renders the existing settings page only for `{ kind: 'bundle', pkg: { name: 'dsh-md2pdf' } }` and returns null otherwise. `plugins.bundle.settings` exists only from DSH 0.4.0-alpha.1, so 0.2.x/0.3.0 wait without registering and keep their old behavior; no version parsing and no `plugins.bundle.config` were needed.
+
+The local desktop profile is linked to this repository at version 0.1.1 (the npm 0.1.2 copy was removed first). The user visually confirmed that Plugins → dsh-md2pdf → 设置 shows the settings page and that disabling and re-enabling the plugin restores it. System Settings keeps its dsh-md2pdf entry. All 13 suites passed on 2026-12-29 against this base: 203 render / 80 document config / 131 print options / 118 presets / 25 previews / 72 dsh preview / 5 printer / 42 print server / 80 print jobs / 136 export / 94 after export / 306 broker / 140 client UI; Windows skipped three symlink export checks. Version 0.1.3 is the GitHub release for this change; npm publish is deferred to another authorized device.
+
+Docs: change recipes and tooling details moved from AGENTS.md to docs/DEVELOPMENT.md; AGENTS.md is now 9204 bytes, within its 9216-byte injection budget.

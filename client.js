@@ -3590,6 +3590,23 @@ window.__ModuleLoader__.load({
           order: SETTINGS_ORDER,
           label: () => t('settings.label'),
         }, SettingsSection)), 'md2pdf: settings section')
+
+        /**
+         * DSH 0.4.0 renders plugins.bundle.settings on a bundle page's Settings
+         * tab. Show the md2pdf settings page only for the md2pdf bundle.
+         */
+        function PluginPageSettings({ subject }) {
+          if (subject === null || typeof subject !== 'object') return null
+          if (subject.kind !== 'bundle' || subject.pkg === null || typeof subject.pkg !== 'object') return null
+          if (subject.pkg.name !== 'dsh-md2pdf') return null
+          return h(SettingsSection)
+        }
+
+        ctx.effect(() => ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register({
+          name: 'plugins.bundle.settings',
+          id: 'md2pdf',
+          order: SETTINGS_ORDER,
+        }, PluginPageSettings)), 'md2pdf: plugin page settings')
       },
     }
   },
